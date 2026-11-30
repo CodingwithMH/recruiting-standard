@@ -696,30 +696,23 @@ export default function SchoolSettingsPage() {
                         </td>
                         <td className="px-6 py-4 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              onClick={() => void handleResend(member)}
-                              disabled={busy}
-                              title="Resend invitation email with password setup link"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-[11px] font-bold disabled:opacity-60 cursor-pointer"
-                            >
-                              <Mail className="w-3.5 h-3.5" />
-                              Resend Invite
-                            </button>
+                            {member.status === "INVITED" && (
+                              <button
+                                type="button"
+                                onClick={() => void handleResend(member)}
+                                disabled={busy}
+                                title="Resend invitation email with password setup link"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-blue-200 bg-blue-50 hover:bg-blue-100 text-blue-800 text-[11px] font-bold disabled:opacity-60 cursor-pointer"
+                              >
+                                <Mail className="w-3.5 h-3.5" />
+                                Resend Invite
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => void handleRemove(member)}
                               disabled={busy || isSelf}
                               title={isSelf ? "You cannot remove your own membership." : undefined}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-red-800 text-[11px] font-bold disabled:opacity-60 cursor-pointer"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              Remove
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => void handleRemove(member)}
-                              disabled={busy}
                               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-red-200 bg-red-50 hover:bg-red-100 text-red-800 text-[11px] font-bold disabled:opacity-60 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" />

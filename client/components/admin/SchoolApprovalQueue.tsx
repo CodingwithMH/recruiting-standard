@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
+import Pagination from "@/components/ui/Pagination";
 
 type SchoolStatus = "PENDING" | "APPROVED" | "SUSPENDED" | "REJECTED";
 type Filter = "ALL" | SchoolStatus;
@@ -43,6 +44,8 @@ export default function SchoolApprovalQueue() {
   const router = useRouter();
   const [schools, setSchools] = useState<SchoolRow[]>([]);
   const [filter, setFilter] = useState<Filter>("PENDING");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -64,6 +67,13 @@ export default function SchoolApprovalQueue() {
 
     setLoading(false);
   }, [filter]);
+
+  const totalSchools = schools.length;
+  const totalPages = Math.max(1, Math.ceil(totalSchools / pageSize));
+  const paginatedSchools = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return schools.slice(start, start + pageSize);
+  }, [schools, page, pageSize]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -115,7 +125,10 @@ export default function SchoolApprovalQueue() {
             <button
               key={value}
               type="button"
-              onClick={() => setFilter(value)}
+              onClick={() => {
+                setFilter(value);
+                setPage(1);
+              }}
               className={`px-3 py-1.5 rounded-full border text-[11px] font-bold tracking-wide transition-colors cursor-pointer ${
                 filter === value
                   ? "bg-[#102341] text-white border-[#102341]"
@@ -177,7 +190,7 @@ export default function SchoolApprovalQueue() {
             )}
 
             {!loading &&
-              schools.map((school) => {
+              paginatedSchools.map((school) => {
                 const busy = busyId === school.id;
 
                 return (
@@ -269,6 +282,23 @@ export default function SchoolApprovalQueue() {
               })}
           </tbody>
         </table>
+      </div>
+
+      <div className="p-6 pt-0">
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalSchools}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          pageSizeOptions={[10, 15, 25, 50]}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setPage(1);
+          }}
+          itemLabel="schools"
+          disabled={loading}
+        />
       </div>
     </section>
   );

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { apiRequest, openDocumentPreview } from "@/lib/api";
 import ReviewNotesForm from "@/components/admin/ReviewNotesForm";
+import Pagination from "@/components/ui/Pagination";
 
 type DocumentType =
   | "ENROLLMENT_LETTER"
@@ -134,6 +135,9 @@ export default function DocumentReviewQueue() {
   const [statusFilter, setStatusFilter] = useState<DocumentStatus | "ALL">(
     "PENDING"
   );
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notesFor, setNotesFor] = useState<{
@@ -147,22 +151,31 @@ export default function DocumentReviewQueue() {
     setLoading(true);
     setError(null);
 
-    const query =
-      statusFilter === "ALL" ? "" : `?status=${statusFilter}&limit=100`;
+    const params = new URLSearchParams();
+    if (statusFilter !== "ALL") {
+      params.set("status", statusFilter);
+    }
+    params.set("page", String(page));
+    params.set("limit", String(pageSize));
 
     const res = await apiRequest<ReviewQueueResponse>(
-      `/admin/documents${query}`
+      `/admin/documents?${params.toString()}`
     );
 
     if (res.success && res.data) {
       setDocuments(res.data.documents);
+      setPagination({
+        total: res.data.pagination.total,
+        totalPages: res.data.pagination.totalPages,
+      });
     } else {
       setDocuments([]);
+      setPagination({ total: 0, totalPages: 1 });
       setError(res.error || "Unable to load the document review queue.");
     }
 
     setLoading(false);
-  }, [statusFilter]);
+  }, [statusFilter, page, pageSize]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -224,16 +237,17 @@ export default function DocumentReviewQueue() {
             Athlete Document Review
           </h2>
           <span className="text-[10px] font-bold text-slate-500 bg-slate-100 rounded-full px-2 py-0.5">
-            {documents.length}
+            {loading ? "…" : pagination.total}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
           <select
             value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as DocumentStatus | "ALL")
-            }
+            onChange={(event) => {
+              setStatusFilter(event.target.value as DocumentStatus | "ALL");
+              setPage(1);
+            }}
             className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-[#102341] focus:outline-none focus:ring-2 focus:ring-blue-200"
           >
             <option value="PENDING">Pending</option>
@@ -395,6 +409,21 @@ export default function DocumentReviewQueue() {
             </div>
           ))}
         </div>
+
+        <Pagination
+          page={page}
+          totalPages={pagination.totalPages}
+          totalItems={pagination.total}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          pageSizeOptions={[10, 20, 50]}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setPage(1);
+          }}
+          itemLabel="documents"
+          disabled={loading}
+        />
       </div>
     </section>
   );

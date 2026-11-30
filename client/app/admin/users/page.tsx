@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   Building2,
@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import SiteLink from "@/components/ui/SiteLink";
+import Pagination from "@/components/ui/Pagination";
 
 type GlobalRole = "PLATFORM_ADMIN" | "SCHOOL_STAFF" | "ATHLETE" | "PARENT";
 type UserStatus = "PENDING" | "ACTIVE" | "INACTIVE" | "SUSPENDED";
@@ -64,6 +65,8 @@ export default function AdminUsersPage() {
   const [search, setSearch] = useState("");
   const [role, setRole] = useState<GlobalRole | "">("");
   const [status, setStatus] = useState<UserStatus | "">("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +98,13 @@ export default function AdminUsersPage() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadUsers();
   }, [loadUsers]);
+
+  const totalUsers = users.length;
+  const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
+  const paginatedUsers = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return users.slice(start, start + pageSize);
+  }, [users, page, pageSize]);
 
   const updateStatus = async (user: AdminUser, nextStatus: UserStatus) => {
     if (user.status === "PENDING" && nextStatus === "ACTIVE") {
@@ -199,7 +209,10 @@ export default function AdminUsersPage() {
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search name or email"
                 className={`${inputClass} pl-9 w-56`}
               />
@@ -207,7 +220,10 @@ export default function AdminUsersPage() {
 
             <select
               value={role}
-              onChange={(event) => setRole(event.target.value as GlobalRole | "")}
+              onChange={(event) => {
+                setRole(event.target.value as GlobalRole | "");
+                setPage(1);
+              }}
               className={inputClass}
             >
               <option value="">All roles</option>
@@ -219,7 +235,10 @@ export default function AdminUsersPage() {
 
             <select
               value={status}
-              onChange={(event) => setStatus(event.target.value as UserStatus | "")}
+              onChange={(event) => {
+                setStatus(event.target.value as UserStatus | "");
+                setPage(1);
+              }}
               className={inputClass}
             >
               <option value="">All statuses</option>
@@ -271,7 +290,7 @@ export default function AdminUsersPage() {
               )}
 
               {!loading &&
-                users.map((user) => {
+                paginatedUsers.map((user) => {
                   const busy = busyId === user.id;
                   const membership = user.memberships.find(
                     (item) => item.status === "ACTIVE"
@@ -398,6 +417,23 @@ export default function AdminUsersPage() {
                 })}
             </tbody>
           </table>
+        </div>
+
+        <div className="p-6 pt-0">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalUsers}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            pageSizeOptions={[10, 20, 50]}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setPage(1);
+            }}
+            itemLabel="accounts"
+            disabled={loading}
+          />
         </div>
       </section>
     </div>

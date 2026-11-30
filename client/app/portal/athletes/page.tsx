@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import {
 import { apiRequest } from "@/lib/api";
 import type { UserProfile } from "@/lib/api";
 import { getStoredUser } from "@/lib/auth";
+import Pagination from "@/components/ui/Pagination";
 
 type AthleteStatus = "PENDING" | "ACTIVE" | "INACTIVE" | "SUSPENDED";
 
@@ -70,6 +71,8 @@ export default function SchoolAthletesPage() {
   const [athletes, setAthletes] = useState<SchoolAthlete[]>([]);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<AthleteStatus | "">("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -180,7 +183,7 @@ export default function SchoolAthletesPage() {
     return age;
   };
 
-  const filteredAthletes = athletes.filter((a) => {
+  const filteredAthletes = useMemo(() => athletes.filter((a) => {
     const matchesSearch =
       search.trim() === "" ||
       `${a.firstName} ${a.lastName}`.toLowerCase().includes(search.toLowerCase()) ||
@@ -189,9 +192,16 @@ export default function SchoolAthletesPage() {
     const matchesStatus = statusFilter === "" || a.status === statusFilter;
 
     return matchesSearch && matchesStatus;
-  });
+  }), [athletes, search, statusFilter]);
 
   const pendingCount = athletes.filter((a) => a.status === "PENDING").length;
+
+  const totalAthletes = filteredAthletes.length;
+  const totalPages = Math.max(1, Math.ceil(totalAthletes / pageSize));
+  const paginatedAthletes = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredAthletes.slice(start, start + pageSize);
+  }, [filteredAthletes, page, pageSize]);
 
   const inputClass =
     "rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs text-[#102341] outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100";
@@ -284,7 +294,10 @@ export default function SchoolAthletesPage() {
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
                 placeholder="Search athlete by name or email"
                 className={`${inputClass} pl-9 w-64`}
               />
@@ -292,7 +305,10 @@ export default function SchoolAthletesPage() {
 
             <select
               value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as AthleteStatus | "")}
+              onChange={(event) => {
+                setStatusFilter(event.target.value as AthleteStatus | "");
+                setPage(1);
+              }}
               className={inputClass}
             >
               <option value="">All statuses ({athletes.length})</option>
@@ -351,7 +367,7 @@ export default function SchoolAthletesPage() {
                   </td>
                 </tr>
               ) : (
-                filteredAthletes.map((athlete) => {
+                paginatedAthletes.map((athlete) => {
                   const busy = busyId === athlete.id;
                   const age = calculateAge(athlete.dateOfBirth);
                   const profileHref = athlete.athleteProfile
@@ -510,6 +526,21 @@ export default function SchoolAthletesPage() {
             </tbody>
           </table>
         </div>
+
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalAthletes}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          pageSizeOptions={[10, 20, 50]}
+          onPageSizeChange={(newSize) => {
+            setPageSize(newSize);
+            setPage(1);
+          }}
+          itemLabel="athletes"
+          disabled={loading}
+        />
       </div>
     </div>
   );

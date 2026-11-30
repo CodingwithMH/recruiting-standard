@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   BadgeCheck,
@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import SiteLink from "@/components/ui/SiteLink";
+import Pagination from "@/components/ui/Pagination";
 
 interface ProspectAthlete {
   id: string;
@@ -78,6 +79,16 @@ export default function SavedProspectsPage() {
   const [draftNotes, setDraftNotes] = useState("");
   const [savingNotesId, setSavingNotesId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const totalProspects = prospects.length;
+  const totalPages = Math.max(1, Math.ceil(totalProspects / pageSize));
+  const paginatedProspects = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return prospects.slice(start, start + pageSize);
+  }, [prospects, page, pageSize]);
 
   const loadProspects = useCallback(async () => {
     setLoading(true);
@@ -282,7 +293,7 @@ export default function SavedProspectsPage() {
           </div>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            {prospects.map((prospect) => {
+            {paginatedProspects.map((prospect) => {
               const athlete = prospect.athleteProfile;
               const name = `${athlete.user.firstName} ${athlete.user.lastName}`;
               const sportLabel =
@@ -462,6 +473,17 @@ export default function SavedProspectsPage() {
             })}
           </div>
         )}
+        <Pagination
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalProspects}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          pageSizeOptions={[5, 10, 20]}
+          onPageSizeChange={(newSize) => { setPageSize(newSize); setPage(1); }}
+          itemLabel="prospects"
+          disabled={loading}
+        />
       </div>
     </div>
   );

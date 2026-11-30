@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import SiteLink from "@/components/ui/SiteLink";
+import Pagination from "@/components/ui/Pagination";
 
 type SubscriptionPlan = "ANNUAL_1500" | "MONTHLY_250";
 type PaymentStatus = "PAID" | "PENDING" | "OVERDUE" | "WAIVED";
@@ -283,6 +284,8 @@ export default function AdminSubscriptionsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [view, setView] = useState<ListView>("ALL");
   const [planFilter, setPlanFilter] = useState<SubscriptionPlan | "ALL">("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [modal, setModal] = useState<ModalState | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [busySchoolId, setBusySchoolId] = useState<string | null>(null);
@@ -415,6 +418,13 @@ export default function AdminSubscriptionsPage() {
       }),
     [subscriptions, view, planFilter]
   );
+
+  const totalSubscriptions = visibleSubscriptions.length;
+  const totalPages = Math.max(1, Math.ceil(totalSubscriptions / pageSize));
+  const paginatedSubscriptions = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return visibleSubscriptions.slice(start, start + pageSize);
+  }, [visibleSubscriptions, page, pageSize]);
 
   const openModal = (mode: ModalMode, subscription: SubscriptionRow) => {
     setActionsMenu(null);
@@ -843,7 +853,10 @@ export default function AdminSubscriptionsPage() {
               <button
                 key={item}
                 type="button"
-                onClick={() => setView(item)}
+                onClick={() => {
+                  setView(item);
+                  setPage(1);
+                }}
                 className={`px-3 py-1.5 rounded-full border text-[10px] font-bold cursor-pointer ${
                   view === item
                     ? "bg-[#102341] border-[#102341] text-white"
@@ -855,9 +868,10 @@ export default function AdminSubscriptionsPage() {
             ))}
             <select
               value={planFilter}
-              onChange={(event) =>
-                setPlanFilter(event.target.value as SubscriptionPlan | "ALL")
-              }
+              onChange={(event) => {
+                setPlanFilter(event.target.value as SubscriptionPlan | "ALL");
+                setPage(1);
+              }}
               aria-label="Filter by plan"
               className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-[#102341] outline-none focus:border-blue-400"
             >
@@ -899,7 +913,7 @@ export default function AdminSubscriptionsPage() {
               )}
 
               {!loading &&
-                visibleSubscriptions.map((subscription) => (
+                paginatedSubscriptions.map((subscription) => (
                   <tr
                     key={subscription.id}
                     className="border-b border-slate-100 last:border-0 hover:bg-slate-50/70 transition-colors"
@@ -1032,6 +1046,23 @@ export default function AdminSubscriptionsPage() {
                 ))}
             </tbody>
           </table>
+        </div>
+
+        <div className="px-6 pb-6">
+          <Pagination
+            page={page}
+            totalPages={totalPages}
+            totalItems={totalSubscriptions}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            pageSizeOptions={[10, 25, 50]}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setPage(1);
+            }}
+            itemLabel="subscriptions"
+            disabled={loading}
+          />
         </div>
       </section>
 

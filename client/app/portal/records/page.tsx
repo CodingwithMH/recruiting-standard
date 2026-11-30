@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { apiRequest } from "@/lib/api";
 import SiteLink from "@/components/ui/SiteLink";
+import Pagination from "@/components/ui/Pagination";
 
 export type RecruitingStatus =
   | "EVALUATING"
@@ -494,6 +495,16 @@ function RecruitingRecordsContent() {
     });
   }, [records, searchQuery]);
 
+  // Pagination
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(15);
+  const totalRecords = filteredRecords.length;
+  const totalPages = Math.max(1, Math.ceil(totalRecords / pageSize));
+  const paginatedRecords = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredRecords.slice(start, start + pageSize);
+  }, [filteredRecords, page, pageSize]);
+
   // Counts
   const counts = useMemo(() => {
     const total = records.length;
@@ -606,7 +617,7 @@ function RecruitingRecordsContent() {
               <button
                 key={status}
                 type="button"
-                onClick={() => setStatusFilter(status)}
+                onClick={() => { setStatusFilter(status); setPage(1); }}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer shrink-0 ${
                   statusFilter === status
                     ? "bg-[#102341] text-white shadow-xs"
@@ -624,7 +635,7 @@ function RecruitingRecordsContent() {
           <input
             type="text"
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
             placeholder="Search by athlete, sport, or year…"
             className="w-full pl-9 pr-3 py-1.5 rounded-full border border-slate-200 text-xs text-[#102341] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-100"
           />
@@ -661,7 +672,7 @@ function RecruitingRecordsContent() {
 
         {!loading && filteredRecords.length > 0 && (
           <div className="divide-y divide-slate-100">
-            {filteredRecords.map((record) => {
+            {paginatedRecords.map((record) => {
               const athlete = record.athleteProfile;
               const cfg = STATUS_CONFIG[record.status] || STATUS_CONFIG.EVALUATING;
               const height = formatHeight(athlete.heightInches);
@@ -772,6 +783,18 @@ function RecruitingRecordsContent() {
           </div>
         )}
       </div>
+
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        totalItems={totalRecords}
+        pageSize={pageSize}
+        onPageChange={setPage}
+        pageSizeOptions={[10, 15, 25, 50]}
+        onPageSizeChange={(newSize) => { setPageSize(newSize); setPage(1); }}
+        itemLabel="records"
+        disabled={loading}
+      />
 
       {/* Modal / Drawer for Managing Selected Record */}
       {activeRecord && (
