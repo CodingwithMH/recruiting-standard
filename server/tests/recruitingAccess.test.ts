@@ -244,7 +244,7 @@ test("active student can open the same portal direct links", async () => {
 
 test("approved school still gets 402 when its subscription is suspended", async () => {
   const originalUserFindUnique = prisma.user.findUnique;
-  const originalSchoolFindUnique = prisma.school.findUnique;
+  const originalSchoolFindUnique = prisma.school.findFirst;
   const originalSubscriptionFindUnique = prisma.subscription.findUnique;
   const app = makeRecruitingApp();
   const server = app.listen(0);
@@ -254,12 +254,12 @@ test("approved school still gets 402 when its subscription is suspended", async 
       () => {
         prisma.user.findUnique = (async () =>
           schoolUser("ACTIVE", "APPROVED")) as typeof prisma.user.findUnique;
-        prisma.school.findUnique = (async () => ({
+        prisma.school.findFirst = (async () => ({
           id: "school-a",
           status: "APPROVED",
           schoolId: "SCH-10001",
           name: "School A",
-        })) as typeof prisma.school.findUnique;
+        })) as typeof prisma.school.findFirst;
         prisma.subscription.findUnique = (async () => ({
           state: "SUSPENDED",
           expirationDate: new Date("2027-01-01T00:00:00.000Z"),
@@ -267,7 +267,7 @@ test("approved school still gets 402 when its subscription is suspended", async 
       },
       () => {
         prisma.user.findUnique = originalUserFindUnique;
-        prisma.school.findUnique = originalSchoolFindUnique;
+        prisma.school.findFirst = originalSchoolFindUnique;
         prisma.subscription.findUnique = originalSubscriptionFindUnique;
       },
       async () => {
@@ -285,7 +285,7 @@ test("approved school still gets 402 when its subscription is suspended", async 
 
 test("approved school gets 402 when its active subscription has expired", async () => {
   const originalUserFindUnique = prisma.user.findUnique;
-  const originalSchoolFindUnique = prisma.school.findUnique;
+  const originalSchoolFindUnique = prisma.school.findFirst;
   const originalSubscriptionFindUnique = prisma.subscription.findUnique;
   const app = makeRecruitingApp();
   const server = app.listen(0);
@@ -295,12 +295,12 @@ test("approved school gets 402 when its active subscription has expired", async 
       () => {
         prisma.user.findUnique = (async () =>
           schoolUser("ACTIVE", "APPROVED")) as typeof prisma.user.findUnique;
-        prisma.school.findUnique = (async () => ({
+        prisma.school.findFirst = (async () => ({
           id: "school-a",
           status: "APPROVED",
           schoolId: "SCH-10001",
           name: "School A",
-        })) as typeof prisma.school.findUnique;
+        })) as typeof prisma.school.findFirst;
         prisma.subscription.findUnique = (async () => ({
           state: "ACTIVE",
           expirationDate: new Date("2020-01-01T00:00:00.000Z"),
@@ -308,7 +308,7 @@ test("approved school gets 402 when its active subscription has expired", async 
       },
       () => {
         prisma.user.findUnique = originalUserFindUnique;
-        prisma.school.findUnique = originalSchoolFindUnique;
+        prisma.school.findFirst = originalSchoolFindUnique;
         prisma.subscription.findUnique = originalSubscriptionFindUnique;
       },
       async () => {
@@ -325,7 +325,7 @@ test("approved school gets 402 when its active subscription has expired", async 
 
 test("approved school with a missing subscription gets 402", async () => {
   const originalUserFindUnique = prisma.user.findUnique;
-  const originalSchoolFindUnique = prisma.school.findUnique;
+  const originalSchoolFindUnique = prisma.school.findFirst;
   const originalSubscriptionFindUnique = prisma.subscription.findUnique;
   const app = makeRecruitingApp();
   const server = app.listen(0);
@@ -335,18 +335,18 @@ test("approved school with a missing subscription gets 402", async () => {
       () => {
         prisma.user.findUnique = (async () =>
           schoolUser("ACTIVE", "APPROVED")) as typeof prisma.user.findUnique;
-        prisma.school.findUnique = (async () => ({
+        prisma.school.findFirst = (async () => ({
           id: "school-a",
           status: "APPROVED",
           schoolId: "SCH-10001",
           name: "School A",
-        })) as typeof prisma.school.findUnique;
+        })) as typeof prisma.school.findFirst;
         prisma.subscription.findUnique = (async () =>
           null) as typeof prisma.subscription.findUnique;
       },
       () => {
         prisma.user.findUnique = originalUserFindUnique;
-        prisma.school.findUnique = originalSchoolFindUnique;
+        prisma.school.findFirst = originalSchoolFindUnique;
         prisma.subscription.findUnique = originalSubscriptionFindUnique;
       },
       async () => {
@@ -363,7 +363,7 @@ test("approved school with a missing subscription gets 402", async () => {
 
 test("approved school with an active subscription can access recruiting", async () => {
   const originalUserFindUnique = prisma.user.findUnique;
-  const originalSchoolFindUnique = prisma.school.findUnique;
+  const originalSchoolFindUnique = prisma.school.findFirst;
   const originalSubscriptionFindUnique = prisma.subscription.findUnique;
   const app = makeRecruitingApp();
   const server = app.listen(0);
@@ -373,12 +373,12 @@ test("approved school with an active subscription can access recruiting", async 
       () => {
         prisma.user.findUnique = (async () =>
           schoolUser("ACTIVE", "APPROVED")) as typeof prisma.user.findUnique;
-        prisma.school.findUnique = (async () => ({
+        prisma.school.findFirst = (async () => ({
           id: "school-a",
           status: "APPROVED",
           schoolId: "SCH-10001",
           name: "School A",
-        })) as typeof prisma.school.findUnique;
+        })) as typeof prisma.school.findFirst;
         prisma.subscription.findUnique = (async () => ({
           state: "ACTIVE",
           expirationDate: new Date("2099-01-01T00:00:00.000Z"),
@@ -386,7 +386,7 @@ test("approved school with an active subscription can access recruiting", async 
       },
       () => {
         prisma.user.findUnique = originalUserFindUnique;
-        prisma.school.findUnique = originalSchoolFindUnique;
+        prisma.school.findFirst = originalSchoolFindUnique;
         prisma.subscription.findUnique = originalSubscriptionFindUnique;
       },
       async () => {

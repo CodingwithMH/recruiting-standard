@@ -19,6 +19,7 @@ import {
   createPresignedDocumentUpload,
   deleteStoredObject,
   getStoredObjectMetadata,
+  getStoredObjectPrefix,
   isPrivateStorageConfigured,
 } from "./privateStorage.service.js";
 
@@ -101,6 +102,58 @@ export function resolveDocumentExtension(
   }
 
   return extension;
+}
+
+const FILE_SIGNATURES: Record<string, number[]> = {
+  "application/pdf": [0x25, 0x50, 0x44, 0x46, 0x2d],
+  "image/jpeg": [0xff, 0xd8, 0xff],
+  "image/png": [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a],
+};
+
+/**
+ * Verifies that the stored file's leading bytes match the declared MIME type.
+ * This is enforced server-side after upload, so a browser cannot bypass type
+ * checks by renaming a file or spoofing its Content-Type.
+ */
+export function fileSignatureMatches(
+  bytes: Uint8Array,
+  mimeType: string
+): boolean {
+  const signature = FILE_SIGNATURES[normalizeMimeType(mimeType)];
+
+  if (!signature) return false;
+
+  return signature.every((value, index) => bytes[index] === value);
+}
+
+/**
+ * Compares the object metadata reported by private storage with the values the
+ * client declared. Called server-side during upload confirmation so oversized
+ * or mislabeled objects are rejected even if the browser skipped validation.
+ */
+export function assertStoredObjectMatchesDeclaration(input: {
+  declaredMimeType: string;
+  declaredSizeBytes: number;
+  storedContentType?: string;
+  storedContentLength?: number;
+}): void {
+  const actualMimeType = input.storedContentType
+    ? normalizeMimeType(input.storedContentType)
+    : "";
+
+  if (actualMimeType !== normalizeMimeType(input.declaredMimeType)) {
+    throw new DocumentError(
+      "The uploaded file type does not match the declared document type.",
+      400
+    );
+  }
+
+  if (input.storedContentLength !== input.declaredSizeBytes) {
+    throw new DocumentError(
+      "The uploaded file size does not match the declared document size.",
+      400
+    );
+  }
 }
 
 const safeFilename = z
@@ -401,22 +454,24 @@ export async function confirmDocumentUpload(
   }
 
   const stored = await getStoredObjectMetadata(input.storageKey);
-  const actualMimeType = stored.contentType
-    ? normalizeMimeType(stored.contentType)
-    : "";
 
-  if (actualMimeType !== normalizeMimeType(input.mimeType)) {
+  try {
+    assertStoredObjectMatchesDeclaration({
+      declaredMimeType: input.mimeType,
+      declaredSizeBytes: input.sizeBytes,
+      storedContentType: stored.contentType,
+      storedContentLength: stored.contentLength,
+    });
+  } catch (err) {
     await safelyDeleteStoredObject(input.storageKey);
-    throw new DocumentError(
-      "The uploaded file type does not match the declared document type.",
-      400
-    );
+    throw err;
   }
 
-  if (stored.contentLength !== input.sizeBytes) {
+  const prefix = await getStoredObjectPrefix(input.storageKey);
+  if (!fileSignatureMatches(prefix, input.mimeType)) {
     await safelyDeleteStoredObject(input.storageKey);
     throw new DocumentError(
-      "The uploaded file size does not match the declared document size.",
+      "The uploaded file content does not match the declared document type.",
       400
     );
   }
@@ -477,8 +532,24 @@ export async function deleteAthleteDocument(
     );
   }
 
+  if (isPrivateStorageConfigured()) {
+    try {
+      await deleteStoredObject(document.privateStorageRef);
+    } catch (err) {
+      logger.warn(
+        "STORAGE",
+        `Failed to delete private document object ${document.privateStorageRef}: ${
+          err instanceof Error ? err.message : String(err)
+        }`
+      );
+      throw new DocumentError(
+        "Unable to remove the stored document right now. Please try again.",
+        502
+      );
+    }
+  }
+
   await prisma.document.delete({ where: { id: document.id } });
-  await safelyDeleteStoredObject(document.privateStorageRef);
 }
 
 async function safelyDeleteStoredObject(storageKey: string): Promise<void> {

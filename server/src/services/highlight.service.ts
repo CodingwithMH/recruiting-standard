@@ -121,6 +121,44 @@ function assertCloudinaryUrl(videoUrl: string): void {
   }
 }
 
+function cloudinaryUserFolder(userId: string): string {
+  return `${getCloudinaryConfig().folder}/athletes/${userId}`;
+}
+
+function assertCloudinaryOwnership(
+  userId: string,
+  videoUrl: string,
+  publicId?: string
+): void {
+  const folder = cloudinaryUserFolder(userId);
+  const { pathname } = new URL(videoUrl);
+  const decodedPathname = decodeURIComponent(pathname);
+
+  const ownsVideoUrl =
+    pathname.includes(`/${folder}/`) ||
+    decodedPathname.includes(`/${folder}/`);
+
+  if (!ownsVideoUrl) {
+    throw new HighlightError(
+      "Cloudinary video links must belong to your own upload folder.",
+      400
+    );
+  }
+
+  if (publicId) {
+    const normalized = publicId.trim();
+    const ownsPublicId =
+      normalized === folder || normalized.startsWith(`${folder}/`);
+
+    if (!ownsPublicId) {
+      throw new HighlightError(
+        "The video identifier does not belong to your upload folder.",
+        400
+      );
+    }
+  }
+}
+
 export const saveHighlightSchema = z.object({
   title: z.string().trim().min(1).max(120).optional(),
   videoUrl: z
@@ -183,6 +221,7 @@ export async function saveHighlight(
 
   if (provider === "CLOUDINARY") {
     assertCloudinaryUrl(input.videoUrl);
+    assertCloudinaryOwnership(userId, input.videoUrl, input.publicId);
   }
 
   const existingCount = await prisma.highlightVideo.count({
@@ -262,15 +301,27 @@ export async function deleteHighlight(userId: string, highlightId: string) {
     env.CLOUDINARY_API_KEY &&
     env.CLOUDINARY_API_SECRET
   ) {
-    try {
-      await destroyCloudinaryAsset(highlight.publicId);
-    } catch (err) {
+    const ownedFolder = `${env.CLOUDINARY_UPLOAD_FOLDER.replace(/\/+$/, "")}/athletes/${userId}`;
+    const ownsAsset =
+      highlight.publicId === ownedFolder ||
+      highlight.publicId.startsWith(`${ownedFolder}/`);
+
+    if (!ownsAsset) {
       logger.warn(
         "STORAGE",
-        `Failed to clean up Cloudinary video ${highlight.publicId}: ${
-          err instanceof Error ? err.message : String(err)
-        }`
+        `Skipping Cloudinary cleanup for highlight ${highlight.id}: asset does not belong to the user's upload folder.`
       );
+    } else {
+      try {
+        await destroyCloudinaryAsset(highlight.publicId);
+      } catch (err) {
+        logger.warn(
+          "STORAGE",
+          `Failed to clean up Cloudinary video ${highlight.publicId}: ${
+            err instanceof Error ? err.message : String(err)
+          }`
+        );
+      }
     }
   }
 }

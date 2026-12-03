@@ -17,6 +17,7 @@ export interface JwtPayload {
 export function signToken(payload: JwtPayload): string {
   const options: SignOptions = {
     expiresIn: env.JWT_EXPIRES_IN as SignOptions["expiresIn"],
+    algorithm: "HS256",
   };
 
   return jwt.sign(payload, env.JWT_SECRET, options);
@@ -28,7 +29,9 @@ export function signToken(payload: JwtPayload): string {
  */
 export function verifyToken(token: string): JwtPayload | null {
   try {
-    const decoded = jwt.verify(token, env.JWT_SECRET) as JwtPayload;
+    const decoded = jwt.verify(token, env.JWT_SECRET, {
+      algorithms: ["HS256"],
+    }) as JwtPayload;
     return decoded;
   } catch {
     return null;

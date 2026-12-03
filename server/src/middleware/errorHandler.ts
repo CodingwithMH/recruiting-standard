@@ -16,6 +16,7 @@ export const errorHandler = (
 ): void => {
   const statusCode = err.statusCode || 500;
   const message = err.message || "Internal Server Error";
+  const isServerError = statusCode >= 500;
 
   if (env.NODE_ENV !== "test") {
     logger.error("APP", `Error ${statusCode}: ${message}`, err.stack || err);
@@ -23,7 +24,10 @@ export const errorHandler = (
 
   res.status(statusCode).json({
     success: false,
-    error: message,
+    error:
+      isServerError && env.NODE_ENV !== "development"
+        ? "Internal Server Error"
+        : message,
     ...(env.NODE_ENV === "development" ? { stack: err.stack, details: err.details } : {}),
     timestamp: new Date().toISOString(),
   });

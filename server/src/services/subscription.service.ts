@@ -521,7 +521,7 @@ export async function getSchoolSubscription(schoolId: string) {
 
 export async function listSubscriptions(query: SubscriptionListQuery = {}) {
   const view = query.view ?? "ALL";
-  const windowDays = query.renewalDays ?? 30;
+  const windowDays = Number(query.renewalDays ?? 30);
 
   const subscriptions = await prisma.subscription.findMany({
     where: {

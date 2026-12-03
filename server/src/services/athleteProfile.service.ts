@@ -558,6 +558,7 @@ export async function getAthleteProfileById(profileId: string) {
   const profile = await prisma.athleteProfile.findFirst({
     where: {
       id: profileId,
+      verificationStatus: "APPROVED",
       user: { status: "ACTIVE", globalRole: "ATHLETE" },
     },
     include: {

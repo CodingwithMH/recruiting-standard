@@ -199,6 +199,41 @@ export async function getStoredObjectMetadata(
   }
 }
 
+/**
+ * Reads the first bytes of a stored object so the server can verify the file's
+ * real signature (magic number) instead of trusting the browser-declared MIME
+ * type.
+ */
+export async function getStoredObjectPrefix(
+  storageKey: string,
+  length = 16
+): Promise<Uint8Array> {
+  const config = getStorageConfig();
+  const client = getClient(config);
+  const lastByte = Math.max(length - 1, 0);
+
+  const result = await client.send(
+    new GetObjectCommand({
+      Bucket: config.bucket,
+      Key: storageKey,
+      Range: `bytes=0-${lastByte}`,
+    })
+  );
+
+  const body = result.Body as unknown as {
+    transformToByteArray?: () => Promise<Uint8Array>;
+  };
+
+  if (!body || typeof body.transformToByteArray !== "function") {
+    throw new PrivateStorageError(
+      "Unable to read the uploaded file for validation. Please upload the file again.",
+      502
+    );
+  }
+
+  return body.transformToByteArray();
+}
+
 export interface DocumentStream {
   /** Raw Node.js readable stream of the object body from B2/S3. */
   body: NodeJS.ReadableStream;
@@ -265,6 +300,13 @@ export async function ensureStorageCorsConfigured(): Promise<void> {
   if (!isPrivateStorageConfigured()) return;
   const config = getStorageConfig();
   const client = getClient(config);
+  const allowedOrigins = [
+    env.CLIENT_ORIGIN,
+    "http://localhost:3000",
+    "https://recruiting-standard.vercel.app",
+  ]
+    .map((origin) => origin.trim())
+    .filter((origin, index, all) => origin.length > 0 && all.indexOf(origin) === index);
 
   try {
     await client.send(
@@ -275,7 +317,7 @@ export async function ensureStorageCorsConfigured(): Promise<void> {
             {
               AllowedHeaders: ["*"],
               AllowedMethods: ["GET", "PUT", "POST", "HEAD", "DELETE"],
-              AllowedOrigins: ["*"],
+              AllowedOrigins: allowedOrigins,
               ExposeHeaders: ["ETag", "x-amz-request-id", "x-amz-id-2"],
               MaxAgeSeconds: 3600,
             },

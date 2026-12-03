@@ -39,7 +39,7 @@ app.use(
       ) {
         return callback(null, true);
       }
-      return callback(null, true);
+      return callback(null, false);
     },
     credentials: true,
     exposedHeaders: ["Content-Disposition", "Content-Type", "Content-Length"],

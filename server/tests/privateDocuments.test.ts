@@ -7,14 +7,19 @@ process.env.DATABASE_URL =
 process.env.JWT_SECRET = "test-only-secret-value-not-used-in-production-min-32-chars";
 
 import {
+  DocumentError,
   MAX_DOCUMENT_BYTES,
+  assertStoredObjectMatchesDeclaration,
   documentMetadataSchema,
   evaluateDocumentAccess,
+  fileSignatureMatches,
+  getDocumentAccessUrl,
   getFileExtension,
   resolveDocumentExtension,
   type DocumentAccessContext,
   type DocumentRequester,
 } from "../src/services/document.service.js";
+import { prisma } from "../src/config/prisma.js";
 import {
   PrivateStorageError,
   assertStorageKeyBelongsToProfile,
@@ -238,4 +243,122 @@ test("inactive or unrelated accounts cannot access private documents", () => {
     ),
     { allowed: false, reason: "ROLE_NOT_ALLOWED" }
   );
+});
+
+test("a rejected document cannot be opened by school staff", () => {
+  assert.deepEqual(
+    evaluateDocumentAccess(coach, accessContext({ documentStatus: "REJECTED" })),
+    { allowed: false, reason: "DOCUMENT_NOT_APPROVED" }
+  );
+});
+
+test("malicious filenames are rejected and never become storage keys", () => {
+  const rejectedFilenames = [
+    "../etc/passwd.pdf",
+    "..\\windows\\system32\\config.pdf",
+    "folder/transcript.pdf",
+    "transcript.pdf\u0000.exe",
+    `${"a".repeat(256)}.pdf`,
+  ];
+
+  for (const filename of rejectedFilenames) {
+    const parsed = documentMetadataSchema.safeParse({
+      ...validDocument,
+      filename,
+    });
+    assert.equal(parsed.success, false, `expected rejection for ${filename}`);
+  }
+
+  const encodedTraversal = documentMetadataSchema.safeParse({
+    ...validDocument,
+    filename: "%2e%2e%2fsecret.pdf",
+  });
+  const profileId = "11111111-1111-4111-8111-111111111111";
+  const key = buildDocumentStorageKey(profileId, "pdf");
+
+  assert.ok(key.startsWith(documentStoragePrefix(profileId)));
+  assert.equal(key.includes("secret"), false);
+  if (encodedTraversal.success) {
+    assert.equal(encodedTraversal.data.filename, "%2e%2e%2fsecret.pdf");
+  }
+});
+
+test("server-side stored object checks reject oversized and mislabeled uploads", () => {
+  assert.doesNotThrow(() =>
+    assertStoredObjectMatchesDeclaration({
+      declaredMimeType: "application/pdf",
+      declaredSizeBytes: 1024,
+      storedContentType: "application/pdf",
+      storedContentLength: 1024,
+    })
+  );
+
+  assert.throws(
+    () =>
+      assertStoredObjectMatchesDeclaration({
+        declaredMimeType: "application/pdf",
+        declaredSizeBytes: 1024,
+        storedContentType: "application/pdf",
+        storedContentLength: MAX_DOCUMENT_BYTES + 1,
+      }),
+    (err: unknown) => err instanceof DocumentError && err.statusCode === 400
+  );
+
+  assert.throws(
+    () =>
+      assertStoredObjectMatchesDeclaration({
+        declaredMimeType: "application/pdf",
+        declaredSizeBytes: 1024,
+        storedContentType: "application/zip",
+        storedContentLength: 1024,
+      }),
+    (err: unknown) => err instanceof DocumentError && err.statusCode === 400
+  );
+
+  assert.throws(
+    () =>
+      assertStoredObjectMatchesDeclaration({
+        declaredMimeType: "application/pdf",
+        declaredSizeBytes: 1024,
+        storedContentType: undefined,
+        storedContentLength: 1024,
+      }),
+    (err: unknown) => err instanceof DocumentError && err.statusCode === 400
+  );
+});
+
+test("uploaded file signatures are validated server-side", () => {
+  const pdf = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e]);
+  const jpeg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]);
+  const png = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const zip = Uint8Array.from([0x50, 0x4b, 0x03, 0x04]);
+  const html = new TextEncoder().encode("<html><script>alert(1)</script>");
+
+  assert.equal(fileSignatureMatches(pdf, "application/pdf"), true);
+  assert.equal(fileSignatureMatches(jpeg, "image/jpeg"), true);
+  assert.equal(fileSignatureMatches(png, "image/png"), true);
+
+  assert.equal(fileSignatureMatches(pdf, "image/png"), false);
+  assert.equal(fileSignatureMatches(zip, "application/pdf"), false);
+  assert.equal(fileSignatureMatches(html, "application/pdf"), false);
+  assert.equal(fileSignatureMatches(zip, "application/zip"), false);
+});
+
+test("deleted documents are no longer accessible", async () => {
+  const original = prisma.document.findUnique;
+  prisma.document.findUnique = (async () =>
+    null) as typeof prisma.document.findUnique;
+
+  try {
+    await assert.rejects(
+      () =>
+        getDocumentAccessUrl(
+          { userId: athleteUserId, globalRole: "ATHLETE" },
+          "deleted-document"
+        ),
+      (err: unknown) => err instanceof DocumentError && err.statusCode === 404
+    );
+  } finally {
+    prisma.document.findUnique = original;
+  }
 });

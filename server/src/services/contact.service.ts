@@ -38,7 +38,7 @@ export const contactInquirySchema = z.object({
     .email("Please enter a valid email address")
     .max(254, "Email address is too long"),
   inquiryType: z.enum(CONTACT_INQUIRY_TYPES, {
-    errorMap: () => ({ message: "Please select an inquiry type" }),
+    error: "Please select an inquiry type",
   }),
   message: z
     .string()
