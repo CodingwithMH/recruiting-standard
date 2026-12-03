@@ -1,4 +1,4 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import {
   register,
   login,
@@ -11,7 +11,6 @@ import {
 } from "../controllers/auth.controller.js";
 import { authenticateToken } from "../middleware/auth.js";
 import { authRateLimiter } from "../middleware/rateLimiter.js";
-import { requireActiveSubscription } from "../middleware/subscriptionAccess.js";
 
 export const authRouter = Router();
 
@@ -26,6 +25,6 @@ authRouter.post(
   confirmGuardianAuthorizationHandler
 );
 authRouter.post("/logout", authenticateToken, logout);
-authRouter.get("/me", authenticateToken, requireActiveSubscription, me);
+authRouter.get("/me", authenticateToken, me);
 
 export default authRouter;

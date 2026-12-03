@@ -1,4 +1,4 @@
-import { Router } from "express";
+﻿import { Router } from "express";
 import {
   handleGrantGuardianConsent,
   handleListGuardianLinks,
@@ -9,15 +9,10 @@ import {
 import { handleListParentAthleteDocuments } from "../controllers/document.controller.js";
 import { authenticateToken } from "../middleware/auth.js";
 import { requireGlobalRole } from "../middleware/roles.js";
-import { requireActiveSubscription } from "../middleware/subscriptionAccess.js";
 
 export const parentRouter = Router();
 
-parentRouter.use(
-  authenticateToken,
-  requireGlobalRole("PARENT"),
-  requireActiveSubscription
-);
+parentRouter.use(authenticateToken, requireGlobalRole("PARENT"));
 
 parentRouter.get("/links", handleListGuardianLinks);
 parentRouter.post("/links", handleRequestGuardianLink);
